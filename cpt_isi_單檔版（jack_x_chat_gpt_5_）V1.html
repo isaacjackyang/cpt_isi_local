@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CPT-ISI (Conners-style) — Jack x ChatGPT5</title>
+<style>
+  :root{
+    --bg:#0b1021; --panel:#111633; --ink:#e7eaf6; --muted:#a7b0d8; --accent:#8dd3ff;
+    --ok:#66d08c; --warn:#ffd166; --bad:#ff6b6b; --grid:#2a305a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:linear-gradient(180deg,#0a0f24 0%, #0b1021 70%);
+    color:var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+  }
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:transparent;position:sticky;top:0;backdrop-filter:saturate(1.2) blur(6px)}
+  .brand{font-weight:700;letter-spacing:.3px}
+  .corner-author{position:fixed;right:12px;bottom:10px;font-size:12px;color:var(--muted);opacity:.9;pointer-events:none}
+  .wrap{max-width:1100px;margin:0 auto;padding:10px 16px 80px}
+  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+  .card{background:rgba(17,22,51,.82);border:1px solid #202754;box-shadow:0 8px 24px rgba(0,0,0,.25);border-radius:16px;padding:16px}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .controls > *{margin:4px 0}
+  .btn{appearance:none;border:1px solid #2c356a;background:#1a2050;color:var(--ink);padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(180deg,#1e2a86,#171f68);border-color:#3140a3}
+  .select,.input{background:#12183b;border:1px solid #293067;color:var(--ink);padding:8px 10px;border-radius:10px}
+  .muted{color:var(--muted)}
+  .status{min-height:24px}
+  .stimulus{display:flex;align-items:center;justify-content:center;height:280px;border-radius:16px;background:#0b1030;border:1px dashed #2a305a; user-select:none}
+  .stimulus .letter{font-size:132px;line-height:1;font-weight:800;letter-spacing:2px;filter:drop-shadow(0 4px 18px rgba(141,211,255,.25))}
+  .countdown{font-size:82px;font-weight:800;color:var(--accent)}
+  .row{display:flex;gap:12px;align-items:center}
+  .badge{padding:3px 8px;border-radius:999px;background:#19204f;color:#b7c0ee;border:1px solid #29337c;font-size:12px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap}
+  .legend .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+  .chip .sw{width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block}
+  .sw.ok{background:var(--ok)} .sw.warn{background:var(--warn)} .sw.bad{background:var(--bad)}
+  h2{margin:6px 0 10px;font-size:20px}
+  h3{margin:12px 0 8px;font-size:16px;color:#c8d0f6}
+  table{width:100%;border-collapse:separate;border-spacing:0 6px}
+  th,td{text-align:left;padding:8px 10px;background:#0b1030;border:1px solid #242b58}
+  th{background:#101742;font-weight:700}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .explain{font-size:12px;color:#b1bae9;line-height:1.45}
+  .small{font-size:12px}
+  .chart{width:100%;height:220px;border:1px solid #23305e;border-radius:12px;background:#0b1030;position:relative;overflow:hidden}
+  .chart svg{position:absolute;inset:0}
+  .gridlines line{stroke:var(--grid);stroke-width:1}
+  .axis text{fill:#9fb0ff;font-size:11px}
+  .bar{fill:url(#grad)}
+  .barlabel{fill:#cbd3ff;font-size:10px;text-anchor:middle}
+  .flex{display:flex;gap:12px}
+  .flexcol{display:flex;flex-direction:column;gap:12px}
+  .footnote{margin-top:6px;color:#9fb0ff}
+  details{background:#0b1030;border:1px solid #263064;border-radius:12px;padding:8px 12px}
+  summary{cursor:pointer}
+  .warnbox{border-left:4px solid var(--warn);background:#2a2107;padding:8px 10px;border-radius:8px}
+  .okbox{border-left:4px solid var(--ok);background:#0f2a1b;padding:8px 10px;border-radius:8px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">CPT‑ISI • <span id="titleLabel">可變間隔持續性注意測驗</span></div>
+    <div class="controls">
+      <label class="row">
+        <span id="langLabel" class="muted small">語言</span>
+        <select id="lang" class="select">
+          <option value="zh">繁體中文</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label class="row">
+        <span id="durLabel" class="muted small">測試時長</span>
+        <select id="duration" class="select">
+          <option value="60">1 分鐘</option>
+          <option value="300" selected>5 分鐘</option>
+          <option value="900">15 分鐘</option>
+        </select>
+      </label>
+      <button id="startBtn" class="btn primary">開始測驗</button>
+      <button id="abortBtn" class="btn" disabled>強制結束</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="grid">
+      <section class="card">
+        <h2 id="stimAreaTitle">測驗區</h2>
+        <div class="stimulus" id="stimulus">
+          <div id="countdown" class="countdown"></div>
+          <div class="letter" id="letter" aria-live="polite"></div>
+        </div>
+        <div class="status small" id="status"></div>
+        <details style="margin-top:8px">
+          <summary id="howtoTitle">說明</summary>
+          <div class="explain" id="howtoText"></div>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2 id="cfgTitle">設計參數</h2>
+        <div class="flexcol">
+          <div class="row"><span class="badge">ISI</span>
+            <span class="muted small" id="isiDesc"></span>
+          </div>
+          <div class="row"><span class="badge">比例</span>
+            <span class="muted small" id="ratioDesc"></span></div>
+          <div class="row"><span class="badge">反應窗</span>
+            <span class="muted small" id="respDesc"></span></div>
+          <div class="row"><span class="badge">刺激顯示</span>
+            <span class="muted small" id="stimDurDesc"></span></div>
+          <div class="warnbox small" id="qcHint"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" id="results" style="margin-top:18px; display:none">
+      <h2 id="resTitle">統計結果</h2>
+      <div class="grid">
+        <div>
+          <h3 id="summaryTitle">摘要（次數 / 百分比）</h3>
+          <table id="summaryTable" aria-describedby="resTitle"></table>
+          <div class="footnote small" id="resNote"></div>
+          <h3 id="qualityTitle" style="margin-top:14px">品管與效度</h3>
+          <table id="qcTable"></table>
+        </div>
+        <div class="flexcol">
+          <div>
+            <h3 id="chart1Title">各 ISI 指標</h3>
+            <div class="chart" id="chartISI"></div>
+          </div>
+          <div>
+            <h3 id="chart2Title">各區塊 HRT（毫秒）</h3>
+            <div class="chart" id="chartBlocks"></div>
+          </div>
+        </div>
+      </div>
+
+      <details style="margin-top:14px">
+        <summary id="explainTitle">指標說明與解讀（研究參考線）</summary>
+        <div class="grid" style="margin-top:10px">
+          <div class="explain" id="metricExplain"></div>
+          <div class="explain small okbox" id="disclaimer"></div>
+        </div>
+      </details>
+    </section>
+  </div>
+
+  <div class="corner-author">Jack × ChatGPT5</div>
+
+<script>
+// ---------------------- I18N ----------------------
+const I18N = {
+  zh: {
+    titleLabel: '可變間隔持續性注意測驗',
+    langLabel: '語言', durLabel: '測試時長', start: '開始測驗', abort: '強制結束',
+    stimAreaTitle: '測驗區',
+    howtoTitle:'說明',
+    howtoText:`這是「非 X 任務」(Non‑X CPT)：看到 <b>非 X</b> 的英文字母就按 <kbd>空白鍵</kbd>；看到 <b>X</b> 不要按。<br>
+               測驗包含多種 ISI（刺激間隔），用來檢測警覺與時間預期。開始後請專心作答，視線置中。`,
+    cfgTitle:'設計參數',
+    isiDesc:'使用 1000 / 2000 / 4000 ms 三種 ISI，均勻抽樣。',
+    ratioDesc:'目標（非 X）80% ：非目標（X）20%（每小區塊固定比例以避免機率漂移）。',
+    respDesc:'反應窗 1000 ms（自刺激出現起計）。',
+    stimDurDesc:'刺激顯示 250 ms，之後進入空白期直到下個 ISI。',
+    qcHint:'注意：測驗期間已鎖定捲動與快捷鍵（空白鍵不會捲動）。若視窗失焦將被記錄為品管事件。',
+    results:'統計結果', summaryTitle:'摘要（次數 / 百分比）',
+    chart1Title:'各 ISI 指標（Omissions%、Commissions%、HRT）',
+    chart2Title:'各區塊 HRT（毫秒）',
+    resNote:'HRT = 命中反應時間；d′ 以 loglinear 校正。',
+    qualityTitle:'品管與效度',
+    explainTitle:'指標說明與解讀（研究參考線）',
+    metricExplain: `
+      <b>Omissions（遺漏）</b>：目標未按。高→注意失焦/策略保守。<br>
+      <b>Commissions（誤擊）</b>：遇到 X 誤按。高→衝動或準則過鬆。<br>
+      <b>d′（可辨識度）</b>：越高越能區分目標/非目標。約 &gt;2 佳，1~2 降，&lt;1 差。<br>
+      <b>c（反應準則）</b>：0 附近中性；&gt;0 保守；&lt;0 寬鬆。<br>
+      <b>HRT / HRT SD</b>：反應速度與穩定度。HRT 約 300–600 ms 常見；SD &gt;200 ms 變異偏大。<br>
+      <b>Perseverations（固著）</b>：&lt;100 ms 的過快反應，多為衝動/預期按鍵。<br>
+      <b>By ISI</b>：長 ISI 若 Omissions↑ / HRT↑ → 警覺下滑；短 ISI 若 Commissions↑ → 衝動控制問題。<br>
+      <b>By Block</b>：HRT 隨區塊增長稱 vigilance decrement。`,
+    disclaimer:`門檻為研究參考線，非年齡/性別常模。正式臨床解讀需常模化（T 分）與多資訊整合。`,
+    durOptions:{60:'1 分鐘',300:'5 分鐘',900:'15 分鐘'},
+    btnDone:'檢視結果',
+    labels:{trials:'總試次',targets:'目標（非 X）',nontargets:'非目標（X）',
+      hits:'命中（Hits）',omissions:'遺漏（Omissions）',commissions:'誤擊（Commissions）',
+      cr:'正確拒絕（CR）',hrt:'HRT（ms）',hrtsd:'HRT SD（ms）',dprime:"d′（檢出力）",criterion:'c（準則）',
+      fast:'<100 ms 反應（%）',focus:'失焦事件（次）',rtN:'有效 RT（筆）'},
+    resTitle:'統計結果'
+  },
+  en: {
+    titleLabel: 'Variable‑ISI Sustained Attention Test',
+    langLabel:'Language', durLabel:'Duration', start:'Start', abort:'Abort',
+    stimAreaTitle:'Test Area',
+    howtoTitle:'How it works',
+    howtoText:`This is a Non‑X CPT: press <kbd>Space</kbd> for any letter <b>except X</b>; with <b>X</b>, do nothing.<br>
+               Multiple ISIs probe vigilance and temporal expectancy. Keep eyes centered; respond promptly.`,
+    cfgTitle:'Design Parameters',
+    isiDesc:'Three ISIs: 1000 / 2000 / 4000 ms, sampled evenly.',
+    ratioDesc:'Targets (non‑X) 80% vs Non‑targets (X) 20% with fixed ratios per micro‑block.',
+    respDesc:'Response window 1000 ms from stimulus onset.',
+    stimDurDesc:'Stimulus on-screen 250 ms, then blank until next ISI.',
+    qcHint:'During test, scrolling/shortcuts are locked (Space will not scroll). Focus loss is logged as QC events.',
+    results:'Results', summaryTitle:'Summary (count / percent)',
+    chart1Title:'Per‑ISI metrics (Omissions%, Commissions%, HRT)',
+    chart2Title:'Per‑Block HRT (ms)',
+    resNote:'HRT = Hit Reaction Time; d′ uses loglinear correction.',
+    qualityTitle:'Quality & Validity',
+    explainTitle:'Metric explanations & rough research thresholds',
+    metricExplain:`
+      <b>Omissions</b>: Missed targets. High → inattention/conservative criterion.<br>
+      <b>Commissions</b>: False alarms to X. High → impulsivity/liberal criterion.<br>
+      <b>d′ (detectability)</b>: Higher = better separation. ≳2 good, 1–2 reduced, &lt;1 poor.<br>
+      <b>c (criterion)</b>: ~0 neutral; &gt;0 conservative; &lt;0 liberal.<br>
+      <b>HRT / HRT SD</b>: Speed and stability. HRT ~300–600 ms common; SD &gt;200 ms = high variability.<br>
+      <b>Perseverations</b>: &lt;100 ms ultra‑fast presses, often anticipatory.<br>
+      <b>By ISI</b>: Long ISI with rising Omissions/HRT → vigilance drop; Short ISI with rising Commissions → impulsivity.<br>
+      <b>By Block</b>: Increasing HRT across blocks = vigilance decrement.`,
+    disclaimer:'Thresholds are research heuristics, not age/sex norms. Clinical interpretation requires normed T‑scores and multi‑source data.',
+    durOptions:{60:'1 min',300:'5 min',900:'15 min'},
+    btnDone:'View results',
+    labels:{trials:'Total trials',targets:'Targets (non‑X)',nontargets:'Non‑targets (X)',
+      hits:'Hits',omissions:'Omissions',commissions:'Commissions',cr:'Correct rejections',
+      hrt:'HRT (ms)',hrtsd:'HRT SD (ms)',dprime:"d′ (detectability)",criterion:'c (criterion)',
+      fast:'<100 ms responses (%)',focus:'Focus loss (count)',rtN:'Valid RT (n)'},
+    resTitle:'Results'
+  }
+};
+let lang='zh';
+function t(path){
+  const parts = path.split('.');
+  let v = I18N[lang];
+  for(const p of parts) v = v?.[p];
+  return v ?? path;
+}
+function applyLang(){
+  document.getElementById('titleLabel').textContent = t('titleLabel');
+  document.getElementById('langLabel').textContent = t('langLabel');
+  const dur = document.getElementById('duration');
+  for(const opt of dur.options){ opt.textContent = t('durOptions')[opt.value]; }
+  document.getElementById('startBtn').textContent = t('start');
+  document.getElementById('abortBtn').textContent = t('abort');
+  document.getElementById('stimAreaTitle').textContent = t('stimAreaTitle');
+  document.getElementById('howtoTitle').textContent = t('howtoTitle');
+  document.getElementById('howtoText').innerHTML = t('howtoText');
+  document.getElementById('cfgTitle').textContent = t('cfgTitle');
+  document.getElementById('isiDesc').textContent = t('isiDesc');
+  document.getElementById('ratioDesc').textContent = t('ratioDesc');
+  document.getElementById('respDesc').textContent = t('respDesc');
+  document.getElementById('stimDurDesc').textContent = t('stimDurDesc');
+  document.getElementById('qcHint').textContent = t('qcHint');
+  document.getElementById('resTitle').textContent = t('resTitle');
+  document.getElementById('summaryTitle').textContent = t('summaryTitle');
+  document.getElementById('chart1Title').textContent = t('chart1Title');
+  document.getElementById('chart2Title').textContent = t('chart2Title');
+  document.getElementById('resNote').textContent = t('resNote');
+  document.getElementById('qualityTitle').textContent = t('qualityTitle');
+  document.getElementById('explainTitle').textContent = t('explainTitle');
+  document.getElementById('metricExplain').innerHTML = t('metricExplain');
+  document.getElementById('disclaimer').textContent = t('disclaimer');
+}
+
+// ---------------------- Core task design ----------------------
+const CONFIG = {
+  isis: [1000, 2000, 4000], // ms
+  stimDuration: 250, // ms
+  responseWindow: 1000, // ms from onset
+  targetRatio: 0.8, // non‑X
+  blockCountsByDuration: {60:3, 300:6, 900:18}, // #blocks by test length
+  microBlockSize: 20, // fixed ratio in each micro block (16 target, 4 non‑target)
+  minRTPerseveration: 100 // <100 ms flagged
+};
+
+let state = {
+  running:false,
+  schedule:[], // array of trials
+  currentIndex:-1,
+  timers:[],
+  startTime:0,
+  focusLoss:0,
+  responses:[], // captured responses across trials
+};
+
+window.addEventListener('blur', ()=>{ if(state.running) state.focusLoss++; });
+
+// Utility
+const randChoice = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+function buildSchedule(totalSeconds){
+  const isis = CONFIG.isis;
+  const microN = CONFIG.microBlockSize;
+  const targetsPerMicro = Math.round(microN * CONFIG.targetRatio); // 16
+  const nonTargetsPerMicro = microN - targetsPerMicro; // 4
+  let trials = [];
+  let elapsed = 0;
+  while(elapsed/1000 < totalSeconds){
+    // make a micro-block with fixed ratio
+    let micro = [];
+    // choose letters: targets are any non‑X letter, non‑targets are X
+    const nonX = letters.filter(ch=>ch!=='X');
+    for(let i=0;i<targetsPerMicro;i++) micro.push({isTarget:true, letter: randChoice(nonX)});
+    for(let i=0;i<nonTargetsPerMicro;i++) micro.push({isTarget:false, letter:'X'});
+    shuffle(micro);
+    // assign ISIs evenly across micro
+    let isiSeq = [];
+    const reps = Math.ceil(micro.length / isis.length);
+    for(let r=0;r<reps;r++) isiSeq.push(...isis);
+    isiSeq = isiSeq.slice(0, micro.length);
+    shuffle(isiSeq); // randomize order but preserve distribution
+    micro.forEach((tr,i)=> tr.isi = isiSeq[i]);
+    // push until reaching target duration
+    for(const tr of micro){
+      tr.stimDuration = CONFIG.stimDuration;
+      tr.responseWindow = CONFIG.responseWindow;
+      tr.index = trials.length;
+      tr.block = 0; // will fill later
+      trials.push(tr);
+      elapsed += tr.isi;
+      if(elapsed/1000 >= totalSeconds) break;
+    }
+  }
+  // assign blocks (equal by count)
+  const blockCount = CONFIG.blockCountsByDuration[totalSeconds] || 6;
+  const perBlock = Math.ceil(trials.length / blockCount);
+  trials.forEach((tr,i)=> tr.block = Math.min(Math.floor(i/perBlock), blockCount-1));
+  return trials;
+}
+
+// Scheduling & runtime
+const stimulusEl = document.getElementById('letter');
+const countdownEl = document.getElementById('countdown');
+const stimBox = document.getElementById('stimulus');
+const statusEl = document.getElementById('status');
+
+let currentTrialStart = 0;
+let currentTrial = null;
+let respondedThisTrial = false;
+
+function setBodyScrollLocked(lock){ document.documentElement.style.overflow = lock? 'hidden' : '' ; document.body.style.overflow = lock? 'hidden' : ''; }
+
+function startTest(){
+  if(state.running) return;
+  const secs = parseInt(document.getElementById('duration').value,10);
+  state = {running:true, schedule: buildSchedule(secs), currentIndex:-1, timers:[], startTime: performance.now(), focusLoss:0, responses:[]};
+  updateStatus();
+  document.getElementById('startBtn').disabled = true; document.getElementById('abortBtn').disabled = false;
+  setBodyScrollLocked(true);
+  // prevent space scrolling
+  window.addEventListener('keydown', blockSpace, {capture:true});
+  // countdown 3..2..1
+  stimulusEl.textContent='';
+  let c=3; countdownEl.textContent=c;
+  const tick = ()=>{
+    c--; if(c>0){ countdownEl.textContent = c; state.timers.push(setTimeout(tick,1000)); }
+    else { countdownEl.textContent=''; runNextTrial(); }
+  };
+  state.timers.push(setTimeout(tick,1000));
+}
+
+function abortTest(){
+  if(!state.running) return;
+  clearTimers();
+  finishTest();
+}
+
+function clearTimers(){ state.timers.forEach(id=>clearTimeout(id)); state.timers=[]; }
+
+function runNextTrial(){
+  state.currentIndex++;
+  if(state.currentIndex >= state.schedule.length){ finishTest(); return; }
+  currentTrial = state.schedule[state.currentIndex];
+  respondedThisTrial = false;
+  // draw letter
+  stimulusEl.textContent = currentTrial.letter;
+  currentTrialStart = performance.now();
+  // hide stimulus after stimDuration
+  state.timers.push(setTimeout(()=>{ stimulusEl.textContent=''; }, currentTrial.stimDuration));
+  // schedule next trial after ISI
+  state.timers.push(setTimeout(runNextTrial, currentTrial.isi));
+}
+
+function onKey(e){
+  if(!state.running) return;
+  const key = e.key;
+  if(key !== ' ' && key !== 'Spacebar') return; // space only
+  const now = performance.now();
+  if(!currentTrial) return;
+  const rt = now - currentTrialStart;
+  const within = rt >= 0 && rt <= currentTrial.responseWindow;
+  // record a single response per trial within window
+  if(within && !respondedThisTrial){
+    respondedThisTrial = true;
+    state.responses.push({trial: currentTrial.index, isTarget: currentTrial.isTarget, letter: currentTrial.letter, isi: currentTrial.isi, block: currentTrial.block, rt, correct: currentTrial.isTarget, ts: now, fast: rt < CONFIG.minRTPerseveration});
+  }
+  // always prevent page effects during run
+  e.preventDefault();
+}
+
+function blockSpace(e){ if(e.key===' '||e.key==='Spacebar'){ e.preventDefault(); } }
+
+window.addEventListener('keydown', onKey);
+
+function finishTest(){
+  state.running=false; clearTimers();
+  document.getElementById('startBtn').disabled = false; document.getElementById('abortBtn').disabled = true;
+  setBodyScrollLocked(false);
+  window.removeEventListener('keydown', blockSpace, {capture:true});
+  stimulusEl.textContent=''; countdownEl.textContent='';
+  computeAndRender();
+}
+
+function updateStatus(){
+  if(!state.running){ statusEl.textContent = ''; return; }
+  const total = state.schedule.length; const idx = Math.max(0,state.currentIndex+1);
+  statusEl.textContent = `${t('labels.trials')}: ${idx}/${total}`;
+}
+setInterval(updateStatus, 200);
+
+// ---------------------- Metrics ----------------------
+function mean(a){ return a.length? a.reduce((s,x)=>s+x,0)/a.length : NaN; }
+function sd(a){ if(a.length<2) return NaN; const m=mean(a); const v=a.reduce((s,x)=>s+(x-m)*(x-m),0)/(a.length-1); return Math.sqrt(v); }
+// Inverse normal CDF (Acklam approximation)
+function normInv(p){
+  // bounds
+  if(p<=0) return -Infinity; if(p>=1) return Infinity;
+  const a=[-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+  const b=[-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+  const c=[-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+  const d=[7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+  const plow=0.02425, phigh=1-plow;
+  let q, r;
+  if(p<plow){ q=Math.sqrt(-2*Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if(p>phigh){ q=Math.sqrt(-2*Math.log(1-p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  q=p-0.5; r=q*q; return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+
+function computeMetrics(){
+  const trials = state.schedule;
+  const respByTrial = new Map();
+  for(const r of state.responses){ if(!respByTrial.has(r.trial)) respByTrial.set(r.trial, r); }
+  const total = trials.length;
+  const targets = trials.filter(t=>t.isTarget);
+  const nonTargets = trials.filter(t=>!t.isTarget);
+  // counts
+  let hits=0, omissions=0, commissions=0, cr=0; // correct rejections
+  const hitRTs=[]; const fastCount = state.responses.filter(r=>r.fast).length;
+  const byISI = {}; const byBlock = {};
+
+  for(const tr of trials){
+    const r = respByTrial.get(tr.index);
+    if(tr.isTarget){
+      if(r && r.correct){ hits++; hitRTs.push(r.rt); } else { omissions++; }
+      // by ISI
+      let g = byISI[tr.isi] || {t:0, nt:0, hits:0, om:0, comm:0, rts:[]}; g.t++; if(r && r.correct) {g.hits++; g.rts.push(r.rt);} else if(!r){g.om++;} byISI[tr.isi]=g;
+    } else { // non‑target
+      if(r){ commissions++; } else { cr++; }
+      let g = byISI[tr.isi] || {t:0, nt:0, hits:0, om:0, comm:0, rts:[]}; g.nt++; if(r){g.comm++;} byISI[tr.isi]=g;
+    }
+    // blocks
+    let b = byBlock[tr.block] || {hits:0, rts:0, n:0, hitRTs:[]};
+    if(tr.isTarget){ b.n++; if(respByTrial.get(tr.index)?.correct){ b.hits++; b.hitRTs.push(respByTrial.get(tr.index).rt);} }
+    byBlock[tr.block]=b;
+  }
+
+  // d' and criterion c with loglinear correction
+  const Hn = targets.length; const FAn = nonTargets.length;
+  let HR = hits / Math.max(1,Hn); let FAR = commissions / Math.max(1,FAn);
+  // loglinear: add 0.5 successes and 1 total to both
+  HR = (hits + 0.5) / (Hn + 1);
+  FAR = (commissions + 0.5) / (FAn + 1);
+  const zH = normInv(HR); const zF = normInv(FAR);
+  const dprime = zH - zF;
+  const criterion = -0.5*(zH + zF);
+
+  const hrt = Math.round(mean(hitRTs));
+  const hrtsd = Math.round(sd(hitRTs));
+  const fastPct = Math.round((fastCount / Math.max(1,state.responses.length))*1000)/10;
+
+  // per-ISI table data
+  const isiData = Object.keys(byISI).map(ms=>{
+    const g = byISI[ms];
+    return {isi: +ms, omissionsPct: g.t? (g.om/g.t*100):0, commissionsPct: g.nt? (g.comm/g.nt*100):0, hrt: Math.round(mean(g.rts)||0)};
+  }).sort((a,b)=>a.isi-b.isi);
+
+  // per-block HRT
+  const blockData = Object.keys(byBlock).map(k=>{ const g=byBlock[k]; return {block:+k+1, hrt: Math.round(mean(g.hitRTs)||0)}; }).sort((a,b)=>a.block-b.block);
+
+  return {
+    totals:{total, targets:targets.length, nonTargets:nonTargets.length, hits, omissions, commissions, cr, hrt, hrtsd, dprime:round1(dprime), criterion:round2(criterion), fastPct, rtN: hitRTs.length},
+    isiData, blockData,
+    qc:{fastPct, focusLoss: state.focusLoss}
+  };
+}
+function round1(x){ return Math.round(x*10)/10; }
+function round2(x){ return Math.round(x*100)/100; }
+
+// ---------------------- Rendering ----------------------
+function computeAndRender(){
+  const M = computeMetrics();
+  document.getElementById('results').style.display='block';
+  renderSummary(M.totals);
+  renderQC(M);
+  renderISIChart(M.isiData);
+  renderBlockChart(M.blockData);
+}
+
+function cell(label, num, denom){
+  const pct = (denom>0)? Math.round(num/denom*1000)/10 : 0;
+  return `<tr><td>${label}</td><td class="num">${num}</td><td class="num">${pct}%</td></tr>`;
+}
+
+function renderSummary(T){
+  const L=t('labels');
+  const table = [
+    `<tr><th>${L.trials}</th><th class="num">${T.total}</th><th class="num">—</th></tr>`,
+    cell(L.targets, T.targets, T.total),
+    cell(L.nontargets, T.nonTargets, T.total),
+    cell(L.hits, T.hits, T.targets),
+    cell(L.omissions, T.omissions, T.targets),
+    cell(L.commissions, T.commissions, T.nonTargets),
+    cell(L.cr, T.cr, T.nonTargets),
+    `<tr><td>${L.rtN}</td><td class="num">${T.rtN}</td><td class="num">—</td></tr>`,
+    `<tr><td>${L.hrt}</td><td class="num">${isFinite(T.hrt)?T.hrt:'—'}</td><td class="num">—</td></tr>`,
+    `<tr><td>${L.hrtsd}</td><td class="num">${isFinite(T.hrtsd)?T.hrtsd:'—'}</td><td class="num">—</td></tr>`,
+    `<tr><td>${L.dprime}</td><td class="num">${T.dprime}</td><td class="num">—</td></tr>`,
+    `<tr><td>${L.criterion}</td><td class="num">${T.criterion}</td><td class="num">—</td></tr>`,
+    `<tr><td>${L.fast}</td><td class="num">${T.fastPct}</td><td class="num">—</td></tr>`
+  ].join('');
+  document.getElementById('summaryTable').innerHTML = table;
+}
+
+function renderQC(M){
+  const L=t('labels');
+  const rows = [
+    `<tr><th>${L.fast}</th><th class="num">${M.qc.fastPct}%</th><th class="num">—</th></tr>`,
+    `<tr><td>${L.focus}</td><td class="num">${M.qc.focusLoss}</td><td class="num">—</td></tr>`
+  ].join('');
+  document.getElementById('qcTable').innerHTML = rows;
+}
+
+function renderISIChart(data){
+  const cont = document.getElementById('chartISI'); cont.innerHTML='';
+  const w = cont.clientWidth || 480, h = cont.clientHeight || 220; const pad = {l:36, r:8, t:8, b:26};
+  // 3 series stacked vertically? Simpler: draw grouped bars per ISI (3 bars)
+  const series = ['omissionsPct','commissionsPct','hrt'];
+  const colors = ['#ff9e7a','#8ae6ff','#b5c5ff'];
+  const maxVal = Math.max(1, ...data.flatMap(d=>[d.omissionsPct, d.commissionsPct]), ...data.map(d=>d.hrt));
+  const xCount = data.length * series.length;
+  const barGap=6, groupGap=14; const barW = Math.max(6, Math.floor((w - pad.l - pad.r - (data.length-1)*groupGap - xCount*barGap) / xCount));
+  const svg = svgEl('svg',{width:w,height:h});
+  const defs=svgEl('defs',{});
+  const grad = svgEl('linearGradient',{id:'grad',x1:0,y1:0,x2:0,y2:1});
+  grad.appendChild(svgEl('stop',{offset:'0%','stop-color':'#8dd3ff'}));
+  grad.appendChild(svgEl('stop',{offset:'100%','stop-color':'#3b4e99'}));
+  defs.appendChild(grad); svg.appendChild(defs);
+  // gridlines
+  const gl = svgEl('g',{class:'gridlines'});
+  for(let i=0;i<=4;i++){ const y = pad.t + (h-pad.t-pad.b)*i/4; gl.appendChild(svgEl('line',{x1:pad.l,y1:y,x2:w-pad.r,y2:y})); }
+  svg.appendChild(gl);
+  // axes labels (x)
+  const ax = svgEl('g',{class:'axis'});
+  data.forEach((d,gi)=>{
+    const groupX = pad.l + gi*( (series.length*barW)+(series.length*barGap) + groupGap );
+    const tickX = groupX + (series.length*barW + (series.length-1)*barGap)/2;
+    ax.appendChild(svgEl('text',{x:tickX,y:h-6,'text-anchor':'middle'}, `${d.isi}ms`));
+  });
+  svg.appendChild(ax);
+  // bars
+  data.forEach((d,gi)=>{
+    const vals = [d.omissionsPct, d.commissionsPct, d.hrt];
+    const groupX = pad.l + gi*( (series.length*barW)+(series.length*barGap) + groupGap );
+    vals.forEach((v,si)=>{
+      const x = groupX + si*(barW+barGap);
+      const y = pad.t + (h-pad.t-pad.b) * (1 - (v/maxVal));
+      const bh = (h-pad.t-pad.b) * (v/maxVal);
+      const rect = svgEl('rect',{x,y,width:barW,height:bh, class:'bar'});
+      svg.appendChild(rect);
+      svg.appendChild(svgEl('text',{x:x+barW/2,y:y-3,class:'barlabel'}, v? Math.round(v):''));
+    });
+  });
+  cont.appendChild(svg);
+}
+
+function renderBlockChart(data){
+  const cont = document.getElementById('chartBlocks'); cont.innerHTML='';
+  const w = cont.clientWidth || 480, h = cont.clientHeight || 220; const pad = {l:36, r:8, t:8, b:26};
+  const maxVal = Math.max(1, ...data.map(d=>d.hrt||0));
+  const barGap=8; const barW = Math.max(8, Math.floor((w - pad.l - pad.r - (data.length-1)*barGap)/data.length));
+  const svg = svgEl('svg',{width:w,height:h});
+  const defs=svgEl('defs',{});
+  const grad = svgEl('linearGradient',{id:'grad2',x1:0,y1:0,x2:0,y2:1});
+  grad.appendChild(svgEl('stop',{offset:'0%','stop-color':'#b3c8ff'}));
+  grad.appendChild(svgEl('stop',{offset:'100%','stop-color':'#495aa6'}));
+  defs.appendChild(grad); svg.appendChild(defs);
+  const gl = svgEl('g',{class:'gridlines'});
+  for(let i=0;i<=4;i++){ const y = pad.t + (h-pad.t-pad.b)*i/4; gl.appendChild(svgEl('line',{x1:pad.l,y1:y,x2:w-pad.r,y2:y})); }
+  svg.appendChild(gl);
+  const ax = svgEl('g',{class:'axis'});
+  data.forEach((d,i)=>{ const x = pad.l + i*(barW+barGap) + barW/2; ax.appendChild(svgEl('text',{x,y:h-6,'text-anchor':'middle'}, `B${d.block}`)); });
+  svg.appendChild(ax);
+  data.forEach((d,i)=>{
+    const v = d.hrt||0; const x = pad.l + i*(barW+barGap); const y = pad.t + (h-pad.t-pad.b)*(1 - (v/maxVal)); const bh=(h-pad.t-pad.b)*(v/maxVal);
+    const rect = svgEl('rect',{x,y,width:barW,height:bh,fill:'url(#grad2)'}); svg.appendChild(rect);
+    svg.appendChild(svgEl('text',{x:x+barW/2,y:y-3,class:'barlabel'}, v? v:''));
+  });
+  cont.appendChild(svg);
+}
+
+function svgEl(tag, attrs, text){ const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for(const k in attrs) el.setAttribute(k, attrs[k]); if(text!=null) el.textContent=text; return el; }
+
+// ---------------------- Wiring ----------------------
+applyLang();
+
+// Switch language live
+const langSel = document.getElementById('lang');
+langSel.addEventListener('change', ()=>{ lang = langSel.value; applyLang(); });
+
+document.getElementById('startBtn').addEventListener('click', startTest);
+
+document.getElementById('abortBtn').addEventListener('click', abortTest);
+
+// Accessibility: click box also triggers Space (if user prefers mouse)
+stimBox.addEventListener('click', ()=>{ if(state.running){ const ev = new KeyboardEvent('keydown', {key:' '}); window.dispatchEvent(ev);} });
+
+</script>
+</body>
+</html>
